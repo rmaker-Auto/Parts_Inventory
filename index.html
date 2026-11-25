@@ -159,7 +159,10 @@ main{width:100%;box-sizing:border-box;margin:0;padding:16px 20px 40px;}
 
 /* table/list bits reused */
 table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:var(--radius);overflow:hidden;border:1px solid var(--line);}
-.table-scroll{overflow-x:auto;border-radius:var(--radius);}
+.table-scroll{overflow:auto;border-radius:var(--radius);overscroll-behavior:contain;}
+/* only the data rows scroll — the heading row stays pinned at the top of the table area */
+.table-scroll table{overflow:visible;}
+.table-scroll thead th{position:sticky;top:0;z-index:3;box-shadow:inset 0 -1px 0 var(--line);}
 thead th{text-align:left;font-size:13.5px;color:var(--accent);padding:8px 9px;border-bottom:1px solid var(--line);background:var(--panel-2);white-space:nowrap;}
 tbody td{padding:6px 9px;border-bottom:1px solid var(--line);font-size:14.5px;vertical-align:middle;}
 tbody tr:last-child td{border-bottom:none;}
@@ -1126,7 +1129,24 @@ function render(){
   root.innerHTML = html;
   if(parts[0]==='notepad'){ applyNpSizes(); renderNoteGrid(); }
   afterRender(parts);
+  fitTableScroll();
+  requestAnimationFrame(fitTableScroll);
 }
+/* Makes the table area exactly fill the rest of the screen, so the page itself never scrolls:
+   the card header / buttons / search stay fixed and only the table rows scroll. */
+function fitTableScroll(){
+  const ts = document.querySelector('#app .table-scroll');
+  if(!ts) return;
+  ts.style.maxHeight = 'none';
+  const top = ts.getBoundingClientRect().top + (window.pageYOffset||0);
+  const ft = document.querySelector('.content-col > footer');
+  let footH = 0;
+  if(ft){ const cs = getComputedStyle(ft); footH = ft.offsetHeight + (parseFloat(cs.marginTop)||0) + (parseFloat(cs.marginBottom)||0); }
+  const avail = window.innerHeight - top - 40 - footH - 8; // page bottom padding + footer, so the page itself never scrolls
+  ts.style.maxHeight = Math.max(220, Math.floor(avail)) + 'px';
+}
+window.addEventListener('resize', fitTableScroll);
+window.addEventListener('orientationchange', ()=>setTimeout(fitTableScroll,200));
 function renderSettingsIfOpen(){ if(parseHash()[0]==='settings') render(); }
 
 /* ============================== DASHBOARD ============================== */
