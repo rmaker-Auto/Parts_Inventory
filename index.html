@@ -89,7 +89,8 @@ a{color:inherit;} button{font-family:inherit;cursor:pointer;}
 .sidebar-item.active{background:var(--sidebar-active);color:#fff;}
 .sidebar-resize-handle{position:absolute;top:0;right:-4px;bottom:0;width:8px;cursor:col-resize;}
 .content-col{flex:1;min-width:0;}
-main{width:100%;box-sizing:border-box;margin:0;padding:16px 20px 40px;}
+main{width:100%;box-sizing:border-box;margin:0;padding:16px 20px 12px;}
+.content-col > footer.note{display:none;}
 @media(max-width:860px){
   .sidebar{position:fixed;top:0;left:0;bottom:0;z-index:40;margin:0;border-radius:0;width:240px !important;transform:translateX(-100%);transition:transform .25s;}
   .sidebar.open{transform:translateX(0);}
@@ -1139,11 +1140,13 @@ function fitTableScroll(){
   if(!ts) return;
   ts.style.maxHeight = 'none';
   const top = ts.getBoundingClientRect().top + (window.pageYOffset||0);
-  const ft = document.querySelector('.content-col > footer');
-  let footH = 0;
-  if(ft){ const cs = getComputedStyle(ft); footH = ft.offsetHeight + (parseFloat(cs.marginTop)||0) + (parseFloat(cs.marginBottom)||0); }
-  const avail = window.innerHeight - top - 40 - footH - 8; // page bottom padding + footer, so the page itself never scrolls
-  ts.style.maxHeight = Math.max(220, Math.floor(avail)) + 'px';
+  const main = document.getElementById('app');
+  const padB = main ? (parseFloat(getComputedStyle(main).paddingBottom)||0) : 0;
+  let avail = window.innerHeight - top - padB - 2;
+  // on short screens never show fewer than ~9 rows (the page scrolls a little instead)
+  const th = ts.querySelector('thead'), tr = ts.querySelector('tbody tr');
+  const minH = (th ? th.offsetHeight : 36) + 9 * (tr ? tr.offsetHeight : 37) + 2;
+  ts.style.maxHeight = Math.floor(Math.max(minH, avail)) + 'px';
 }
 window.addEventListener('resize', fitTableScroll);
 window.addEventListener('orientationchange', ()=>setTimeout(fitTableScroll,200));
