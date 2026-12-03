@@ -191,6 +191,12 @@ tbody tr.hl td:first-child{box-shadow:inset 5px 0 0 var(--hl);}
 .gal-empty{grid-column:1/-1;padding:26px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px;font-size:13.5px;}
 .viewer-stage{position:relative;background:#05090d;display:flex;align-items:center;justify-content:center;min-height:240px;}
 .viewer-stage img{width:auto;max-width:100%;max-height:60vh;object-fit:contain;display:block;}
+.viewer-stage.zoomable{overflow:hidden;touch-action:none;}
+.viewer-stage.zoomable img{transform-origin:center center;user-select:none;-webkit-user-drag:none;will-change:transform;}
+.viewer-stage .zoom-ctl{position:absolute;top:8px;right:8px;display:flex;gap:6px;z-index:6;}
+.viewer-stage .zoom-ctl button{width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.55);color:#fff;font-size:18px;line-height:1;cursor:pointer;padding:0;}
+.viewer-stage .zoom-ctl button:hover{background:rgba(37,99,235,.85);}
+.np-orig-viewer .viewer-stage .zoom-ctl{position:sticky;float:right;top:8px;right:8px;margin:8px 8px -42px 0;}
 .np-orig-viewer{max-width:96vw;width:fit-content;min-width:min(420px,96vw);}
 .np-orig-viewer .viewer-stage{display:block;overflow:auto;max-height:calc(100vh - 110px);text-align:center;}
 .np-orig-viewer .viewer-stage img{max-width:none;max-height:none;width:auto;height:auto;margin:0 auto;}
@@ -355,6 +361,9 @@ footer.note{margin:26px 0 0;padding:0 20px 20px;color:var(--muted);font-size:12p
 .cmp-sum .h{text-align:center;color:#38bdf8;font-size:clamp(15px,1.6vw,22px);font-weight:600;padding:0 4px 4px;}
 .cmp-sum .v{border:2px solid var(--text);text-align:center;font-family:var(--mono);font-weight:700;font-size:15px;padding:6px 4px;margin-left:-2px;min-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .cmp-sum .v:first-of-type{margin-left:0;}
+.cmp-sum input.v{background:transparent;color:var(--text);outline:none;border-radius:0;width:100%;box-sizing:border-box;min-width:0;}
+.cmp-sum input.v:not([readonly]){background:color-mix(in srgb, var(--accent) 14%, transparent);}
+.cmp-sum input.v:focus{box-shadow:inset 0 0 0 2px var(--accent);}
 .table-scroll.cmp-scroll{overflow-x:hidden;}
 .cmp-table{table-layout:fixed;width:100%;font-size:clamp(9.5px,1vw,15px);border-collapse:collapse;}
 .cmp-table thead th{background:#63c9f2;color:#06223a;font-weight:800;text-align:center;border:1px solid #161616;padding:3px 2px;white-space:normal;line-height:1.15;font-size:1em;}
@@ -1312,7 +1321,7 @@ function cmpRowHTML(r, idx){
   const A = v => escapeHTML(String(v||'').toLowerCase());
   const chk = exportSelectMode ? `<td class="col-check" onclick="event.stopPropagation()"><input type="checkbox" ${exportSelectedIds.has(r.id)?'checked':''} onchange="toggleExportId('${r.id}',this.checked)"></td>` : '';
   const c = cmpCalc(r);
-  return `<tr data-id="${r.id}" data-order="${idx}" data-dateval="${parseDateVal(r.date)}" data-name="${A(r.name)}" data-note="${A(r.note)}" data-kq="${cmpNum(r.kQty)}" data-ktk="${c.kTotalTk}" data-btk="${c.bTotalTk}"${rowClassAttr(r.color)} onclick="selectRow(this,'compare','price')" onfocusin="selectRow(this,'compare','price')">
+  return `<tr data-id="${r.id}" data-order="${idx}" data-dateval="${parseDateVal(r.date)}" data-name="${A(r.name)}" data-note="${A(r.note)}" data-kq="${cmpNum(r.kQty)}" data-ktk="${c.kTotalTk}" data-bq="${cmpNum(r.bQty)}" data-btk="${c.bTotalTk}"${rowClassAttr(r.color)} onclick="selectRow(this,'compare','price');cmpSelChanged()" onfocusin="selectRow(this,'compare','price');cmpSelChanged()">
     ${chk}
     <td class="num cmp-serial">${r._serial}</td>
     <td class="cmp-date" onclick="event.stopPropagation()"><span id="cd_${r.id}">${displayDate(r.date)||'—'}</span><input type="date" value="${cmpIsoDate(r.date)}" onchange="cmpPickDate('${r.id}',this)" onclick="try{this.showPicker()}catch(e){}"></td>
@@ -1361,7 +1370,7 @@ function viewCompare(){
     <div class="totals-row">
       <div class="cmp-sum" id="cmpSum">
         <div class="h">Qyt</div><div class="h">KSA Shop</div><div class="h">BD Shop</div>
-        <div class="v" id="cmpSumQ">${t.qty?fmt(t.qty).replace(/\.00$/,''):''}</div><div class="v" id="cmpSumK">${t.ksaTk?'৳ '+fmt(t.ksaTk):''}</div><div class="v" id="cmpSumB">${t.bdTk?'৳ '+fmt(t.bdTk):''}</div>
+        <input class="v" id="cmpSumQ" inputmode="decimal" autocomplete="off" readonly title="কোনো রো সিলেক্ট করে এখানে সংখ্যা লিখুন — ওই সংখ্যার দাম দেখাবে" value="${t.qty?fmt(t.qty).replace(/\.00$/,''):''}" oninput="cmpQtyInput(this)"><div class="v" id="cmpSumK">${t.ksaTk?'৳ '+fmt(t.ksaTk):''}</div><div class="v" id="cmpSumB">${t.bdTk?'৳ '+fmt(t.bdTk):''}</div>
       </div>
       <div class="row-actions">
         ${sortToggleBtn(CMP_CAT,CMP_TYPE)}
@@ -1402,14 +1411,42 @@ function cmpRefreshRow(tr, rec){
   const sh = cmpShown(rec), c = cmpCalc(rec);
   ['kSub','kTotalSR','kTotalTk','bSub','bTotalTk'].forEach(k=>{ const el = tr.querySelector(`[data-c="${k}"]`); if(el) el.textContent = sh[k]; });
   tr.setAttribute('data-name', String(rec.name||'').toLowerCase());
-  tr.setAttribute('data-kq', cmpNum(rec.kQty)); tr.setAttribute('data-ktk', c.kTotalTk); tr.setAttribute('data-btk', c.bTotalTk);
+  tr.setAttribute('data-kq', cmpNum(rec.kQty)); tr.setAttribute('data-ktk', c.kTotalTk); tr.setAttribute('data-bq', cmpNum(rec.bQty)); tr.setAttribute('data-btk', c.bTotalTk);
 }
+let cmpQtyOverride = null, cmpLastSel = null;
+const cmpTrim = n => String(cmpR2(n)).replace(/\.0+$/,'');
+function cmpSelChanged(){
+  if(cmpLastSel!==selectedId){ cmpLastSel = selectedId; cmpQtyOverride = null; }
+  cmpUpdateSummary();
+}
+function cmpQtyInput(el){
+  const v = parseFloat(el.value);
+  cmpQtyOverride = isNaN(v) ? null : v;
+  cmpUpdateSummary();
+}
+/* No row selected: totals of all visible rows.  A row selected: only that row's totals —
+   and if a number is typed in the Qyt box, the price of that many pieces (row total ÷ row qty × typed qty). */
 function cmpUpdateSummary(){
+  const qi = document.getElementById('cmpSumQ');
+  const set=(id,v)=>{ const el=document.getElementById(id); if(el) el.textContent=v; };
+  const selTr = selectedId ? Array.from(document.querySelectorAll('#txnBody tr[data-id]')).find(t=>t.getAttribute('data-id')===selectedId) : null;
+  if(selTr && selTr.style.display!=='none'){
+    const kq=Number(selTr.getAttribute('data-kq'))||0, ktk=Number(selTr.getAttribute('data-ktk'))||0;
+    const bq=Number(selTr.getAttribute('data-bq'))||0, btk=Number(selTr.getAttribute('data-btk'))||0;
+    let k=ktk, b=btk;
+    if(cmpQtyOverride!==null){ k = kq>0 ? ktk/kq*cmpQtyOverride : 0; b = bq>0 ? btk/bq*cmpQtyOverride : 0; }
+    if(qi){
+      qi.readOnly = false;
+      if(document.activeElement!==qi) qi.value = cmpQtyOverride!==null ? String(cmpQtyOverride) : ((kq||bq) ? cmpTrim(kq||bq) : '');
+    }
+    set('cmpSumK', k?'৳ '+fmt(k):''); set('cmpSumB', b?'৳ '+fmt(b):'');
+    return;
+  }
   const trs = Array.from(document.querySelectorAll('#txnBody tr[data-id]')).filter(tr=>tr.style.display!=='none');
   let q=0,k=0,b=0;
   trs.forEach(tr=>{ q+=Number(tr.getAttribute('data-kq'))||0; k+=Number(tr.getAttribute('data-ktk'))||0; b+=Number(tr.getAttribute('data-btk'))||0; });
-  const set=(id,v)=>{ const el=document.getElementById(id); if(el) el.textContent=v; };
-  set('cmpSumQ', q?fmt(q).replace(/\.00$/,''):''); set('cmpSumK', k?'৳ '+fmt(k):''); set('cmpSumB', b?'৳ '+fmt(b):'');
+  if(qi){ qi.readOnly = true; qi.value = q ? cmpTrim(q) : ''; }
+  set('cmpSumK', k?'৳ '+fmt(k):''); set('cmpSumB', b?'৳ '+fmt(b):'');
 }
 function cmpEdit(id, field, el){
   const list = loadList(CMP_CAT,CMP_TYPE);
@@ -2160,6 +2197,7 @@ function renderNpPhotoViewer(){
         </div>
       </div>
     </div>`;
+  wireImageZoom(el.querySelector('.viewer-stage'), 'size');
 }
 function npViewerStep(d){
   const n = npPhotosDraft.length; if(n<2) return;
@@ -2601,7 +2639,7 @@ function performGlobalSearch(q){
       ${r.photo?imgTag(r.photo,'thumb lg',120):`<div class="thumb lg empty">📷</div>`}
       <div class="info">
         <div class="name"><span class="sl-badge">#${r.serial}</span> ${escapeHTML(r.name||'')} <span class="badge ${r.cat}">${CAT_LABEL_EN[r.cat]}</span> <span class="badge ${r.type==='use'?'use':r.type==='sale'?'sale':r.cat}">${TYPE_LABEL[r.type]}</span></div>
-        <div class="meta">${r.category?('Cat: '+r.category+' · '):''}${r.partNumber?('P/N: '+r.partNumber+' · '):''}Qty: ${r.qty||0}${r.date?(' · '+r.date):''}${r.place?(' · '+r.place):''}</div>
+        <div class="meta">${r.category?('Cat: '+r.category+' · '):''}${r.partNumber?('P/N: '+r.partNumber+' · '):''}Qty: ${r.qty||0}${r.date?(' · '+displayDate(r.date)):''}${r.place?(' · '+r.place):''}</div>
       </div>
       ${r.sr!==undefined ? `<div class="amt ${r.type==='use'?'use':''}">SR ${fmt(r.sr)}<br>৳ ${fmt(r.tk)}</div>` : ''}
     </div>
@@ -2765,7 +2803,7 @@ function rowHTML(cat,type,r,idx){
   return `<tr data-id="${r.id}" data-order="${idx}" data-dateval="${parseDateVal(r.date)}" data-name="${A(r.name)}" data-place="${A(r.place)}" data-cat="${A(r.category)}" data-pn="${A(r.partNumber)}" data-sr="${r.amountSR||0}" data-tk="${r.amountTk||0}"${rowClassAttr(r.color)} onclick="selectRow(this,'${cat}','${type}')">
     ${checkCell}
     <td class="num col-serial">${r._serial}</td>
-    <td class="num">${escapeHTML(r.date||'')}</td>
+    <td class="num">${displayDate(r.date)}</td>
     <td class="col-name">${escapeHTML(r.name||'')}</td>
     <td class="col-cat">${escapeHTML(r.category||'')}</td>
     <td class="col-pn">${escapeHTML(r.partNumber||'')}</td>
@@ -2820,7 +2858,7 @@ function viewStockList(cat){
           <tr data-order="${idx}" data-dateval="${parseDateVal(r.date)}" data-name="${A(r.name)}" data-cat="${A(r.category)}" data-pn="${A(r.partNumber)}" data-sr="${r.valueSR||0}" data-tk="${r.valueTk||0}"${rowClassAttr(r.color)}>
             ${exportSelectMode?`<td class="col-check" onclick="event.stopPropagation()"><input type="checkbox" ${exportSelectedIds.has(key)?'checked':''} onchange="toggleExportId(decodeURIComponent('${enc(key)}'),this.checked)"></td>`:''}
             <td class="num col-serial">${r._serial}</td>
-            <td class="num">${escapeHTML(r.date||'')}</td>
+            <td class="num">${displayDate(r.date)}</td>
             <td class="col-name">${escapeHTML(r.name)}</td>
             <td class="col-cat">${escapeHTML(r.category||'')}</td>
             <td class="col-pn">${escapeHTML(r.partNumber||'')}</td>
@@ -2885,7 +2923,7 @@ function viewDescList(cat){
           return `<tr data-id="${r.id}" data-order="${idx}" data-dateval="${parseDateVal(r.date)}" data-name="${A(r.name)}" data-cat="${A(r.category)}" data-pn="${A(r.partNumber)}"${rowClassAttr(r.color)} onclick="selectRow(this,'${cat}','desc')">
             ${checkCell}
             <td class="num col-serial">${r._serial}</td>
-            <td class="num">${escapeHTML(r.date||'')}</td>
+            <td class="num">${displayDate(r.date)}</td>
             <td class="col-name">${escapeHTML(r.name||'')}</td>
             <td class="col-cat">${escapeHTML(r.category||'')}</td>
             <td class="col-pn">${escapeHTML(r.partNumber||'')}</td>
@@ -3401,6 +3439,92 @@ function renderGallery(){
 
 function openGalleryViewer(i){ viewerIndex = i; renderViewer(); }
 
+/* ---- zoom in / out for photos: ＋ － ⟲ buttons, mouse wheel, double-click, drag to move, two-finger pinch ----
+   mode 'transform' = gallery viewer (picture scales inside the frame)
+   mode 'size'      = notepad viewer (original-size picture, zoom by size, scroll to move) */
+function wireImageZoom(stage, mode){
+  if(!stage) return;
+  const img = stage.querySelector('img'); if(!img) return;
+  const MAX = 8;
+  let s = 1, x = 0, y = 0, baseW = 0;
+  const pts = new Map(); let lastDist = 0, drag = null;
+  const ctl = document.createElement('div');
+  ctl.className = 'zoom-ctl';
+  ctl.innerHTML = '<button type="button" data-z="in" title="জুম ইন">＋</button><button type="button" data-z="out" title="জুম আউট">－</button><button type="button" data-z="reset" title="রিসেট">⟲</button>';
+  stage.appendChild(ctl);
+  if(mode==='transform'){ stage.classList.add('zoomable'); }
+  function apply(){
+    if(mode==='transform'){
+      if(s<=1){ s=1; x=0; y=0; }
+      img.style.transform = `translate(${x}px,${y}px) scale(${s})`;
+      img.style.cursor = s>1 ? 'grab' : 'zoom-in';
+    } else {
+      if(!baseW) baseW = img.naturalWidth || img.getBoundingClientRect().width;
+      img.style.maxWidth = 'none'; img.style.maxHeight = 'none';
+      img.style.width = (baseW*s)+'px'; img.style.height = 'auto';
+    }
+  }
+  function zoomTo(ns, px, py){   // px,py: point (relative to the picture centre) that stays under the finger/cursor
+    ns = Math.min(MAX, Math.max(mode==='size'?0.1:1, ns));
+    if(mode==='transform'){
+      const k = ns/s; x = px - (px - x)*k; y = py - (py - y)*k;
+    }
+    s = ns; apply();
+  }
+  function centre(){ const r = stage.getBoundingClientRect(); return {cx:r.left+r.width/2, cy:r.top+r.height/2}; }
+  ctl.addEventListener('click', e=>{
+    e.stopPropagation();
+    const b = e.target.closest('button'); if(!b) return;
+    const z = b.getAttribute('data-z');
+    if(z==='in') zoomTo(s*1.4, 0, 0); else if(z==='out') zoomTo(s/1.4, 0, 0); else { s=1; x=0; y=0; apply(); if(mode==='size'){ stage.scrollLeft=0; stage.scrollTop=0; } }
+  });
+  ctl.addEventListener('pointerdown', e=>e.stopPropagation());
+  stage.addEventListener('wheel', e=>{
+    e.preventDefault();
+    const c = centre();
+    zoomTo(s*(e.deltaY<0?1.15:1/1.15), e.clientX-c.cx, e.clientY-c.cy);
+  }, {passive:false});
+  img.addEventListener('dblclick', e=>{
+    e.preventDefault();
+    const c = centre();
+    if(s>1.05 || (mode==='size' && s!==1)){ s=1; x=0; y=0; apply(); } else zoomTo(mode==='size'?2:2.5, e.clientX-c.cx, e.clientY-c.cy);
+  });
+  if(mode==='transform'){
+    stage.addEventListener('pointerdown', e=>{
+      if(e.target.closest('.viewer-nav') || e.target.closest('.zoom-ctl')) return;
+      pts.set(e.pointerId, {x:e.clientX, y:e.clientY});
+      try{ stage.setPointerCapture(e.pointerId); }catch(err){}
+      if(pts.size===1) drag = {sx:e.clientX, sy:e.clientY, ox:x, oy:y};
+      if(pts.size===2){ const [a,b] = [...pts.values()]; lastDist = Math.hypot(a.x-b.x, a.y-b.y); drag = null; }
+    });
+    stage.addEventListener('pointermove', e=>{
+      if(!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, {x:e.clientX, y:e.clientY});
+      if(pts.size===2){
+        const [a,b] = [...pts.values()]; const d = Math.hypot(a.x-b.x, a.y-b.y);
+        if(lastDist>0){ const c = centre(); zoomTo(s*d/lastDist, (a.x+b.x)/2-c.cx, (a.y+b.y)/2-c.cy); }
+        lastDist = d;
+      } else if(drag && s>1){
+        x = drag.ox + (e.clientX-drag.sx); y = drag.oy + (e.clientY-drag.sy); apply();
+      }
+    });
+    const up = e=>{ pts.delete(e.pointerId); lastDist = 0; drag = null; if(pts.size===1){ const p=[...pts.values()][0]; drag={sx:p.x, sy:p.y, ox:x, oy:y}; } };
+    stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+  } else {
+    // size mode: drag to scroll (mouse); touch uses native scrolling / pinch-zoom of the page is left alone
+    stage.addEventListener('pointerdown', e=>{
+      if(e.pointerType!=='mouse' || e.target.closest('.viewer-nav') || e.target.closest('.zoom-ctl')) return;
+      drag = {sx:e.clientX, sy:e.clientY, l:stage.scrollLeft, t:stage.scrollTop};
+      try{ stage.setPointerCapture(e.pointerId); }catch(err){}
+    });
+    stage.addEventListener('pointermove', e=>{ if(!drag) return; stage.scrollLeft = drag.l-(e.clientX-drag.sx); stage.scrollTop = drag.t-(e.clientY-drag.sy); });
+    const up2 = ()=>{ drag = null; };
+    stage.addEventListener('pointerup', up2); stage.addEventListener('pointercancel', up2);
+  }
+  img.draggable = false;
+  apply();
+}
+
 function renderViewer(){
   if(!photoCtx) return;
   const photos = ctxPhotos();
@@ -3427,6 +3551,7 @@ function renderViewer(){
       </div>
     </div>`;
   wireModalDrag();
+  wireImageZoom(document.querySelector('#modal-root .viewer-stage'), 'transform');
 }
 
 function viewerStep(d){
@@ -3852,7 +3977,7 @@ function softRender(){
     const tr = Array.from(document.querySelectorAll('tbody tr')).find(t=>t.getAttribute('data-id')===sel);
     if(tr) selectRow(tr,'','');
   }
-  if(__route==='compare'){ const ts = document.querySelector('#app .table-scroll'); if(ts) ts.scrollTop = __tsTop; }
+  if(__route==='compare'){ const ts = document.querySelector('#app .table-scroll'); if(ts) ts.scrollTop = __tsTop; cmpUpdateSummary(); }
   window.scrollTo(0,y);
 }
 function toast(msg){
@@ -4228,7 +4353,7 @@ function refreshViewAfterPull(){
   if(r==='list') softRender();
   else if(r==='compare'){
     const ae = document.activeElement;
-    if(ae && ae.closest && ae.closest('.cmp-table')) return;   // typing in the table — never redraw under the cursor
+    if(ae && ((ae.closest && ae.closest('.cmp-table')) || ae.id==='cmpSumQ')) return;   // typing — never redraw under the cursor
     softRender();
   }
   else if(r==='form') return;
