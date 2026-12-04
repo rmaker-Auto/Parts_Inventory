@@ -2803,7 +2803,7 @@ function rowHTML(cat,type,r,idx){
   return `<tr data-id="${r.id}" data-order="${idx}" data-dateval="${parseDateVal(r.date)}" data-name="${A(r.name)}" data-place="${A(r.place)}" data-cat="${A(r.category)}" data-pn="${A(r.partNumber)}" data-sr="${r.amountSR||0}" data-tk="${r.amountTk||0}"${rowClassAttr(r.color)} onclick="selectRow(this,'${cat}','${type}')">
     ${checkCell}
     <td class="num col-serial">${r._serial}</td>
-    <td class="num">${displayDate(r.date)}</td>
+    <td class="num" style="white-space:nowrap;">${displayDate(r.date)}</td>
     <td class="col-name">${escapeHTML(r.name||'')}</td>
     <td class="col-cat">${escapeHTML(r.category||'')}</td>
     <td class="col-pn">${escapeHTML(r.partNumber||'')}</td>
@@ -2858,7 +2858,7 @@ function viewStockList(cat){
           <tr data-order="${idx}" data-dateval="${parseDateVal(r.date)}" data-name="${A(r.name)}" data-cat="${A(r.category)}" data-pn="${A(r.partNumber)}" data-sr="${r.valueSR||0}" data-tk="${r.valueTk||0}"${rowClassAttr(r.color)}>
             ${exportSelectMode?`<td class="col-check" onclick="event.stopPropagation()"><input type="checkbox" ${exportSelectedIds.has(key)?'checked':''} onchange="toggleExportId(decodeURIComponent('${enc(key)}'),this.checked)"></td>`:''}
             <td class="num col-serial">${r._serial}</td>
-            <td class="num">${displayDate(r.date)}</td>
+            <td class="num" style="white-space:nowrap;">${displayDate(r.date)}</td>
             <td class="col-name">${escapeHTML(r.name)}</td>
             <td class="col-cat">${escapeHTML(r.category||'')}</td>
             <td class="col-pn">${escapeHTML(r.partNumber||'')}</td>
@@ -2923,7 +2923,7 @@ function viewDescList(cat){
           return `<tr data-id="${r.id}" data-order="${idx}" data-dateval="${parseDateVal(r.date)}" data-name="${A(r.name)}" data-cat="${A(r.category)}" data-pn="${A(r.partNumber)}"${rowClassAttr(r.color)} onclick="selectRow(this,'${cat}','desc')">
             ${checkCell}
             <td class="num col-serial">${r._serial}</td>
-            <td class="num">${displayDate(r.date)}</td>
+            <td class="num" style="white-space:nowrap;">${displayDate(r.date)}</td>
             <td class="col-name">${escapeHTML(r.name||'')}</td>
             <td class="col-cat">${escapeHTML(r.category||'')}</td>
             <td class="col-pn">${escapeHTML(r.partNumber||'')}</td>
